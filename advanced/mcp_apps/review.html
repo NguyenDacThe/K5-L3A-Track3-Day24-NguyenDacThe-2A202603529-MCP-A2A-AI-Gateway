@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Duyệt hồ sơ</title>
+  <style>
+    :root { color-scheme:light; --ink:#132635; --muted:#4c6371; --line:#d9e5e8;
+      --panel:#fff; --mist:#f0f6f6; --green:#087060; --alert:#96500d; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--mist); color:var(--ink);
+      font:15px/1.5 "Segoe UI",system-ui,sans-serif; }
+    main { padding:24px; max-width:1340px; margin:auto; }
+    header { display:flex; gap:16px; justify-content:space-between; align-items:start; }
+    h1,h2,p { margin:0; }
+    h1 { font-size:clamp(24px,3vw,34px); letter-spacing:-.04em; }
+    h2 { font-size:17px; margin-bottom:12px; }
+    .muted { color:var(--muted); }
+    .status { border-radius:50px; background:#d8f1e8; color:#07584b;
+      padding:5px 11px; font-size:13px; font-weight:650; white-space:nowrap; }
+    .summary { display:grid; grid-template-columns:1fr 1fr 1.15fr; gap:12px; margin:18px 0; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+    .summary span { display:block; color:var(--muted); font-size:13px; }
+    .summary strong { display:block; font-size:22px; overflow-wrap:anywhere; }
+    .layout { display:grid; grid-template-columns:1.1fr 1fr; gap:12px; align-items:start; }
+    .stack { display:grid; gap:12px; }
+    .list { list-style:none; margin:0; padding:0; }
+    .list li { padding:7px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+    #timeline { max-height:410px; overflow:auto; }
+    #timeline time, small { display:block; color:var(--muted); }
+    code { color:#184d59; font-size:12px; word-break:break-all; }
+    .warning, #error { color:var(--alert); }
+    .flag-controls { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    select,button { font:inherit; padding:8px 11px; border-radius:8px; }
+    select { border:1px solid #aebfc6; background:#fff; }
+    button { color:white; background:var(--green); border:0; font-weight:650; cursor:pointer; }
+    button:disabled { opacity:.58; cursor:default; }
+    :focus-visible { outline:2px solid #147dce; outline-offset:2px; }
+    #flag-status { margin-top:6px; color:var(--green); }
+    #error { margin-top:8px; }
+    @media(max-width:680px) { main { padding:14px; } .layout { grid-template-columns:1fr; }
+      .summary { grid-template-columns:1fr 1fr; } .summary article:last-child { grid-column:span 2; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="muted" id="case-id">Đang chờ hồ sơ</p><h1 id="issue">Duyệt kết luận</h1></div>
+    <span class="status" id="status" hidden></span>
+  </header>
+  <p id="error" role="alert"></p>
+  <div id="review" hidden>
+    <section class="summary" aria-label="Kết quả">
+      <article class="card"><span>Hoàn đề xuất</span><strong id="refund"></strong></article>
+      <article class="card"><span>Mức tin cậy</span><strong id="confidence"></strong></article>
+      <article class="card"><span>Trách nhiệm</span><strong id="parties"></strong></article>
+    </section>
+    <div class="layout">
+      <section class="card"><h2>Dòng thời gian</h2><ol class="list" id="timeline"></ol></section>
+      <div class="stack">
+        <section class="card"><h2>Evidence và agent sử dụng</h2><ul class="list" id="refs"></ul></section>
+        <section class="card"><h2>Chi tiết xử lý</h2><ul class="list" id="details"></ul></section>
+        <section class="card">
+          <h2>Đánh dấu cần xem lại</h2>
+          <label for="reason">Lý do</label>
+          <div class="flag-controls">
+            <select id="reason">
+              <option value="VERIFY_SOURCE">Kiểm tra nguồn dữ liệu</option>
+              <option value="VERIFY_REFUND">Kiểm tra khoản hoàn</option>
+              <option value="MISSING_EVIDENCE">Bổ sung evidence</option>
+            </select>
+            <button type="button" id="flag">Đánh dấu</button>
+          </div>
+          <p id="flag-status" role="status"></p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const currency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+  const issueNames = {
+    canceled_order_paid:'Đơn hủy đã thu tiền', unavailable_order_paid:'Đơn hết hàng đã thu tiền',
+    late_delivery_seller:'Giao trễ do người bán', late_delivery_logistics:'Giao trễ do vận chuyển',
+    valid_split_payment:'Thanh toán nhiều phần hợp lệ', payment_mismatch:'Thu sai số tiền',
+    duplicate_charge:'Thu tiền trùng', refund_pending:'Hoàn tiền đang chờ',
+    refund_failed:'Hoàn tiền thất bại', unsupported_claim:'Khiếu nại thiếu căn cứ',
+    insufficient_evidence:'Thiếu evidence'
+  };
+  const statusNames = {action_required:'Cần xử lý', no_action:'Không cần xử lý',
+    needs_investigation:'Cần điều tra'};
+  const partyNames = {seller:'Người bán', logistics_provider:'Hãng vận chuyển',
+    payment_provider:'Đơn vị thanh toán', platform:'Nền tảng', customer:'Khách hàng', unknown:'Chưa rõ'};
+  const pending = new Map();
+  let sequence = 0, currentCase = null, parentOrigin = '*';
+
+  function notify(method, params) {
+    window.parent.postMessage({jsonrpc:'2.0', method, params}, parentOrigin);
+  }
+
+  function request(method, params) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error('Host không phản hồi.')); }, 10000);
+      pending.set(id, {resolve, reject, timer});
+      window.parent.postMessage({jsonrpc:'2.0', id, method, params}, parentOrigin);
+    });
+  }
+
+  function item(container, title, description, kind = 'span') {
+    const li = document.createElement('li');
+    const heading = document.createElement(kind);
+    heading.textContent = title;
+    li.append(heading);
+    if (description) {
+      const detail = document.createElement('small');
+      detail.textContent = description;
+      li.append(detail);
+    }
+    $(container).append(li);
+    return li;
+  }
+
+  function render(data) {
+    currentCase = data.case_id;
+    $('case-id').textContent = currentCase;
+    const assessment = data.assessment;
+    $('issue').textContent = issueNames[assessment.primary_issue] ?? assessment.primary_issue;
+    $('status').textContent = statusNames[assessment.case_status] ?? assessment.case_status;
+    $('status').hidden = false;
+    $('refund').textContent = currency.format(data.financial_resolution.recommended_refund_brl);
+    $('confidence').textContent = new Intl.NumberFormat('vi-VN', {style:'percent'}).format(assessment.confidence);
+    $('parties').textContent = data.responsible_parties.map(p => partyNames[p.party_type] ?? p.party_type)
+      .join(', ') || '—';
+    for (const id of ['timeline', 'refs', 'details']) $(id).replaceChildren();
+    for (const event of data.timeline) {
+      item('timeline', event.actor + ' · ' + event.event_type,
+        [event.decision_code ?? event.tool_name, event.occurred_at].filter(Boolean).join(' · '));
+    }
+    for (const ref of data.evidence_refs) {
+      const row = item('refs', ref.evidence_ref, ref.linked ? ref.agents.join(', ') : 'Không liên kết', 'code');
+      if (!ref.linked) row.className = 'warning';
+    }
+    if (!data.evidence_refs.length) item('refs', 'Chưa có evidence.');
+    for (const line of data.financial_resolution.refund_lines) {
+      item('details', currency.format(line.amount_brl) + ' · ' + line.reason_code, line.entity_id);
+    }
+    for (const conflict of data.data_conflicts) {
+      item('details', conflict.field + ' · ' + conflict.sources.join(' / '),
+        'Chọn ' + (conflict.selected_source ?? 'chưa xác định') + ' · ' + conflict.resolution_code);
+    }
+    if (!$('details').children.length) item('details', 'Không có dòng hoàn hoặc xung đột.');
+    $('flag-status').textContent = '';
+    $('error').textContent = '';
+    $('review').hidden = false;
+  }
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || (parentOrigin !== '*' && event.origin !== parentOrigin)) return;
+    const message = event.data;
+    if (message?.jsonrpc !== '2.0') return;
+    if (pending.has(message.id) && !message.method) {
+      const {resolve, reject, timer} = pending.get(message.id);
+      clearTimeout(timer);
+      pending.delete(message.id);
+      if (event.origin !== 'null') parentOrigin = event.origin;
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    } else if (message.method === 'ui/notifications/tool-input') {
+      currentCase = null;
+      $('case-id').textContent = message.params?.arguments?.case_id ?? 'Đang tải';
+      $('issue').textContent = 'Đang tải hồ sơ';
+      $('review').hidden = true;
+      $('status').hidden = true;
+      $('error').textContent = '';
+    } else if (message.method === 'ui/notifications/tool-result') {
+      if (message.params?.structuredContent) render(message.params.structuredContent);
+      else $('error').textContent = 'Không tải được hồ sơ.';
+    }
+  });
+
+  $('flag').addEventListener('click', async () => {
+    const caseId = currentCase;
+    if (!caseId) return;
+    $('flag').disabled = true;
+    try {
+      const result = await request('tools/call', {
+        name:'flag_case', arguments:{case_id:caseId, reason_code:$('reason').value}
+      });
+      if (result.isError || !result.structuredContent) throw new Error('Không lưu được đánh dấu.');
+      if (currentCase === caseId) {
+        $('flag-status').textContent = result.structuredContent.created ? 'Đã lưu đánh dấu.' : 'Đã có đánh dấu này.';
+      }
+    } catch (error) {
+      if (currentCase === caseId) $('error').textContent = error.message;
+    } finally {
+      $('flag').disabled = false;
+    }
+  });
+
+  request('ui/initialize', {
+    appInfo:{name:'Day 24 Case Review', version:'1.0.0'}, appCapabilities:{}, protocolVersion:'2026-01-26'
+  }).then(() => {
+    notify('ui/notifications/initialized');
+    new ResizeObserver(([entry]) => {
+      notify('ui/notifications/size-changed', {
+        width:document.documentElement.clientWidth,
+        height:Math.ceil(entry.target.getBoundingClientRect().height)
+      });
+    }).observe(document.querySelector('main'));
+  }).catch(error => { $('error').textContent = error.message; });
+</script>
+</body>
+</html>

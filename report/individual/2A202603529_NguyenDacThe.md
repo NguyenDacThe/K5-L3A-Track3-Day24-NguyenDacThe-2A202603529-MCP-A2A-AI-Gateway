@@ -123,5 +123,24 @@ cần đối chiếu bằng chứng bàn giao hoặc chuyển kiểm tra thủ c
 ## 5. Ghi nhận hỗ trợ
 
 ChatGPT (Codex) hỗ trợ đọc repo, triển khai workflow, kiểm thử các nhánh nghiệp vụ,
-đối chiếu evidence qua MCP, soạn báo cáo và kiểm tra ZIP. Tài liệu sử dụng gồm README,
+đối chiếu evidence qua MCP, triển khai và kiểm thử hai bài bonus, soạn báo cáo và kiểm tra ZIP.
+Tài liệu sử dụng gồm README,
 `CHECKPOINTS.md`, `SUBMISSION.md`, `docs/GUIDE.md` và `docs/resilience.md`.
+
+## 6. Bonus
+
+Lệnh chạy và test nằm trong [hướng dẫn bonus](../../advanced/README.md).
+
+**MCP Apps.** Host cục bộ đọc resource qua client MCP, render trong iframe sandbox và
+gọi `flag_case` qua JSON-RPC. Demo duyệt `L3A_MOCK_001`, `L3A_MOCK_007` và
+`L3A_MOCK_046`, rồi lưu một đánh dấu `VERIFY_SOURCE` cho case 046. Test in-process kiểm tra
+MIME, metadata, evidence thiếu liên kết, ID sai và việc gọi flag lặp chỉ ghi một dòng.
+
+![Host MCP Apps hiển thị hồ sơ 046 và xác nhận lưu đánh dấu](../../advanced/screenshots/mcp-apps.png)
+
+**AG-UI.** Trình duyệt nhận SSE và tự áp dụng JSON Patch để cập nhật timeline. Demo ở
+`--fault-rate 0.05` cho thấy `get_order_items` retry một lần trong `L3A_MOCK_002`
+và điều tra vẫn hoàn tất. Câu hỏi tiếp theo nhận khoản hoàn 23,70 BRL từ output của
+cùng thread. Test kiểm thứ tự event, trạng thái cuối, chat và nhánh `RUN_ERROR`.
+
+![Timeline AG-UI hiển thị một retry và chat về khoản hoàn](../../advanced/screenshots/ag-ui.png)

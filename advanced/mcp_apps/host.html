@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Duyệt hồ sơ · MCP Apps</title>
+  <style>
+    body { margin:0; background:#e8f1f1; font:15px/1.45 "Segoe UI",system-ui,sans-serif; }
+    nav { background:#102837; color:#fff; display:flex; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; gap:14px; padding:17px max(24px,calc((100% - 1290px)/2)); }
+    .brand { font-weight:720; font-size:19px; letter-spacing:-.02em; }
+    .brand small { display:block; color:#afcbd2; font-size:12px; font-weight:500; }
+    label { font-weight:620; } select { margin-left:8px; background:#fff; color:#152d3a;
+      border:0; border-radius:8px; padding:8px 12px; font:inherit; }
+    #host-error { margin:12px 24px; color:#8d3616; }
+    #host-error:empty { display:none; }
+    iframe { border:0; display:block; width:100%; height:260px; }
+  </style>
+</head>
+<body>
+<nav aria-label="Chọn hồ sơ">
+  <div class="brand">Duyệt hồ sơ<small>Day 24 · MCP Apps</small></div>
+  <label for="cases">Hồ sơ <select id="cases" disabled></select></label>
+</nav>
+<p id="host-error" role="alert"></p>
+<iframe id="app" title="MCP App duyệt hồ sơ" sandbox="allow-scripts"></iframe>
+<script>
+  const frame = document.getElementById('app');
+  const select = document.getElementById('cases');
+  const error = document.getElementById('host-error');
+  let currentRequest = 0, ready = false;
+
+  async function call(name, arguments_) {
+    const response = await fetch('/api/tools/' + name, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(arguments_)
+    });
+    if (!response.ok) throw new Error('Không gọi được tool ' + name + '.');
+    return response.json();
+  }
+
+  function send(method, params) {
+    frame.contentWindow.postMessage({jsonrpc:'2.0', method, params}, '*');
+  }
+
+  async function review() {
+    if (!ready || !select.value) return;
+    const id = ++currentRequest, args = {case_id:select.value};
+    send('ui/notifications/tool-input', {arguments:args});
+    try {
+      const result = await call('review_case', args);
+      if (id === currentRequest) send('ui/notifications/tool-result', result);
+    } catch (exception) {
+      if (id === currentRequest) error.textContent = exception.message;
+    }
+  }
+
+  async function answer(event) {
+    if (event.source !== frame.contentWindow || event.data?.jsonrpc !== '2.0') return;
+    const {method, id, params} = event.data;
+    if (method === 'ui/notifications/initialized') { ready = true; await review(); return; }
+    if (method === 'ui/notifications/size-changed') {
+      if (Number.isFinite(params?.height)) frame.style.height = Math.max(200, params.height) + 'px';
+      return;
+    }
+    if (id === undefined) return;
+    const respond = fields => frame.contentWindow.postMessage({jsonrpc:'2.0', id, ...fields}, '*');
+    try {
+      if (method === 'ui/initialize') {
+        respond({result:{protocolVersion:'2026-01-26', hostInfo:{name:'Day 24 review host', version:'1.0.0'},
+          hostCapabilities:{serverTools:{listChanged:false}}}});
+      } else if (method === 'tools/call' && ready && params?.name === 'flag_case'
+          && params.arguments?.case_id === select.value) {
+        respond({result:await call('flag_case', params.arguments)});
+      } else {
+        respond({error:{code:-32601, message:'Host không hỗ trợ yêu cầu này.'}});
+      }
+    } catch (exception) {
+      respond({error:{code:-32603, message:exception.message}});
+    }
+  }
+
+  window.addEventListener('message', answer);
+  select.addEventListener('change', review);
+  (async () => {
+    const result = await call('list_cases', {});
+    const cases = result.structuredContent?.case_ids ?? [];
+    for (const id of cases) select.add(new Option(id, id));
+    if (!cases.length) throw new Error('Chưa có output. Chạy day24 run trước khi mở giao diện.');
+    const resource = await fetch('/resource');
+    if (!resource.ok) throw new Error('Không tải được giao diện MCP App.');
+    select.disabled = false;
+    frame.srcdoc = await resource.text();
+  })().catch(exception => { error.textContent = exception.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Điều tra khiếu nại · AG-UI</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="shell header">
+    <div><p class="brand">Day 24 · AG-UI</p><h1>Điều tra khiếu nại</h1></div>
+    <form id="case-form">
+      <label for="case-id">Mã hồ sơ</label>
+      <div class="controls">
+        <input id="case-id" list="cases" placeholder="L3A_MOCK_001" required autocomplete="off">
+        <datalist id="cases"></datalist>
+        <button id="start" type="submit">Bắt đầu</button>
+      </div>
+    </form>
+  </div>
+</header>
+<main class="shell">
+  <p id="error" role="alert" hidden></p>
+  <section class="overview" aria-label="Tổng quan điều tra">
+    <div><span>Trạng thái</span><strong id="status" data-state="idle">Chờ hồ sơ</strong></div>
+    <div><span>Kết luận</span><strong id="issue">—</strong></div>
+    <div><span>Hoàn đề xuất</span><strong id="refund">—</strong></div>
+    <div><span>Độ tin cậy</span><strong id="confidence">—</strong></div>
+  </section>
+  <div class="workspace">
+    <section class="panel">
+      <div class="panel-title"><h2>Dòng thời gian</h2><span id="retry-count" class="badge">0 retry</span></div>
+      <div class="panel-body">
+        <h3>Lời gọi MCP</h3><ul id="tools" class="tools"></ul>
+        <h3>Luồng agent</h3>
+        <p id="empty">Chọn hồ sơ để theo dõi các bước điều tra.</p>
+        <ol id="timeline" class="timeline"></ol>
+      </div>
+    </section>
+    <section class="panel chat">
+      <div class="panel-title"><h2>Hỏi về kết quả</h2></div>
+      <div id="messages" class="messages" role="log" aria-live="polite">
+        <p class="chat-empty">Hoàn tất điều tra để hỏi về khoản hoàn, trách nhiệm hoặc evidence.</p>
+      </div>
+      <form id="chat-form">
+        <label for="question">Câu hỏi</label>
+        <div class="controls">
+          <input id="question" placeholder="Ví dụ: Hoàn bao nhiêu?" required disabled>
+          <button id="send" type="submit" disabled>Gửi</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>
