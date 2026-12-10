@@ -1,4 +1,4 @@
-# Architecture Record · Day 26 · Track 3
+# Architecture Record · Day 24 · Track 3
 
 Cập nhật tài liệu này cùng source; thay mọi ô `TODO` và mọi đoạn hướng dẫn bằng thiết kế của bạn. Mục tiêu là mô tả quyết định có thể kiểm chứng, không ghi prompt bí mật hoặc chain-of-thought.
 
@@ -44,7 +44,7 @@ Mô tả cách validate MCP response, lưu `evidence_ref`, map evidence vào cla
 | Source conflict | TODO | TODO | TODO |
 | Invalid specialist result | TODO | TODO | TODO |
 
-Kiểm thử offline: `day26 simulate` và `pytest` (xem `docs/resilience.md`).
+Kiểm thử offline: `day24 simulate` và `pytest` (xem `docs/resilience.md`).
 
 Retry phải có giới hạn và idempotent. Không chuyển missing evidence thành dữ liệu phỏng đoán.
 
