@@ -1,0 +1,13 @@
+at,note,solver,workflow_sha,cases,requests,server_calls,cache_hits,retries,failures,fallback_cases
+2026-12-10T04:07:24Z,"CP2 validation, local gateway without injected faults",workflow.solve_case,48bace61121d,100,228,228,0,0,0,0
+2026-12-10T04:09:15Z,"CP2 validation, local gateway without injected faults, verify evidence-only party attribution",workflow.solve_case,e6f9a1a550d9,100,228,228,0,0,0,0
+2026-12-10T04:20:02Z,fault=0.05,workflow.solve_case,ea728c052c25,100,342,360,0,18,0,0
+2026-12-10T04:20:59Z,fault=0.2,workflow.solve_case,ea728c052c25,100,342,419,0,77,0,0
+2026-12-10T04:21:12Z,fault=0,workflow.solve_case,ea728c052c25,100,342,342,0,0,0,0
+2026-12-10T04:26:36Z,dev,workflow.solve_case,5193e583e6fb,100,342,342,0,0,0,0
+2026-12-10T04:30:15Z,dev,workflow.solve_case,5193e583e6fb,100,342,342,0,0,0,0
+2026-12-10T04:32:17Z,fault=0,workflow.solve_case,5193e583e6fb,100,342,342,0,0,0,0
+2026-12-10T04:32:44Z,fault=0.05,workflow.solve_case,5193e583e6fb,100,342,365,0,23,0,0
+2026-12-10T04:33:57Z,fault=0.2,workflow.solve_case,5193e583e6fb,100,332,426,0,94,7,7
+2026-12-10T04:34:11Z,final,workflow.solve_case,5193e583e6fb,100,342,342,0,0,0,0
+2026-12-10T04:37:45Z,final,workflow.solve_case,5193e583e6fb,100,342,342,0,0,0,0
